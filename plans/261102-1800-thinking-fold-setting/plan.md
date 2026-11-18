@@ -1,6 +1,6 @@
 ---
 title: "Thinking and reply look: implementation plan"
-status: in-progress
+status: completed
 design: design.md (approved 2026-11-02)
 ---
 

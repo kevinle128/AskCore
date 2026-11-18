@@ -1,6 +1,6 @@
 ---
 title: "TUI E2E automation"
-status: in-progress
+status: superseded
 created: 2026-10-07
 ---
 
@@ -88,3 +88,11 @@ The existing status was preserved without reusing an old plan ID.
 Read the [full sync record](../reports/pm-261007-tui-e2e.md) and [resize diagnosis](../reports/debugger-261007-tui-e2e.md) for exact hashes, chronology, controls, and limitations.
 No immutable target archive or production Go source was changed to hide these failures.
 Real iTerm2 checks remain pending and D14 readiness remains false.
+
+## Closure — 2026-11-18
+
+Status changed to superseded.
+The user accepted T0 and closed D14 on 2026-10-07 (see the [D14 decision](../reports/pm-261007-1312-d14-tui-decision.md) and the roadmap plan, section "T0 and D14 decision checkpoint").
+The G3 failures in this plan apply to the T0 archive, not to the product binary.
+[T1a phase 8](../261009-2239-t1a-local-tui/phase-08-e2e-acceptance.md) moved the runner `e2e/tui/run.py` to the built `ask`, and T1a owns the remaining native terminal checks.
+The runner cases on the built `ask` passed on Alacritty on 2026-11-03 (see the [thinking fold plan](../261102-1800-thinking-fold-setting/plan.md), Phase 5).
