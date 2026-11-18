@@ -107,6 +107,7 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Fixed
 
+- **Auth:** A returning ChatGPT sign-in no longer fails with `Invalid callback`. The server does not send the issued client back for a client that Ask saved, so Ask now uses the saved client.
 - **Agent:** A `PrepareRequest` hook that sets `off` on a session with no chosen thinking level now forces the lowest level of the model for its run. Before, the hook saw `off` for no chosen level, so its change was lost.
 - **Providers:** Anthropic models now show their thinking. Ask asks for a summary of the thinking (`display: "summarized"`). From Claude Opus 4.7 on, the thinking text was empty without it.
 - **Providers:** The `gpt-6` models (astra, luna, sol, terra) now send their thinking level and show it in the `/model` selector. `gpt-6-astra` and `gpt-6.1-sol` refuse "none", so thinking off in the selector uses their lowest effort.

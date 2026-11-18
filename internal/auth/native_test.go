@@ -303,7 +303,13 @@ func TestChatGPTVerifiedLoginReuseReplacement(t *testing.T) {
 			q := u.Query()
 			nonce = q.Get("nonce")
 			authorizedClient = q.Get("client_id")
-			callback = q.Get("redirect_uri") + "?" + url.Values{"code": {"private-code"}, "state": {q.Get("state")}, "client_id": {issued}}.Encode()
+			// As the live server does, only a first registration with the
+			// dynamic client gets the issued client in the callback.
+			v := url.Values{"code": {"private-code"}, "state": {q.Get("state")}}
+			if authorizedClient == "dynamic_agent_client" {
+				v.Set("client_id", issued)
+			}
+			callback = q.Get("redirect_uri") + "?" + v.Encode()
 			return nil
 		}, Input: func(context.Context) (string, error) { return callback, nil }}
 	}
