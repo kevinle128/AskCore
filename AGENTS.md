@@ -77,7 +77,7 @@ AskCore/
 ├── proto/                 # gRPC definitions and bindings
 ├── third_party/           # Patched copies of acp-go-sdk and bubbletea
 ├── e2e/tui/               # Independent terminal E2E runner
-├── .claude/skills/        # Project skills
+├── .claude/skills/        # Project skills (verify-ask and verify-tool-outcomes are links to .omp/skills/)
 └── docs/  plans/
 ```
 
@@ -113,6 +113,7 @@ For TUI design files, follow the skill `.claude/skills/ask-tui-design`.
   Keep this runner outside the production Go module.
   Headless terminal results do not certify Terminal.app, iTerm2, or kitty.
 - `python3 e2e/tui/real_provider_scenarios.py acceptance` - By hand only: the provider-setup run of the built `ask` against real providers (`OPENAI_API_KEY` in the environment, a copy of an OAuth home, one short prompt). The runner removes every credential variable from the child and scans its output for key values. See `e2e/tui/README.md`
+- `verify-ask` skill (`.omp/skills/verify-ask`) - Drive the built `ask` as a user does and keep the proof, before you say that a change works. A new user-visible behavior gets an entry in its feature map. `verify-tool-outcomes` model-checks the tool batch; run it when a change touches a file in its Coverage table.
 - `FSFAULT_ENGINE=docker internal/testsupport/fsfault/run-tests.sh` - Run optional Linux filesystem fault tests; follow the [fixture setup](internal/testsupport/README.md#filesystem-fault-tests).
 
 ### The `ask` binary

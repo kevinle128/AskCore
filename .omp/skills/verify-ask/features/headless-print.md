@@ -34,6 +34,7 @@ Preconditions: a run from `askv.py new-run` (no `--gated`, so there is no trust 
 
 ## Gotchas
 
+- `ASK_HOME` does not hide the skills in the home folder of the user. With many of them each run writes `Warning: Exceeded skills context budget...` on stderr. It is not a failure. Set `HOME=/tmp/askv-$RUN` for a clean stderr.
 - In a gated work folder `-p` writes the trust warning on stderr. Do not match stdout against stderr merged with `2>&1`; use `2>/dev/null` or a separate file.
 - `-p` ignores `ASK_FAUX` and always has faux when no `defaultModel` is saved. A saved `defaultModel` in `$ASK_HOME/settings.json` with no credential makes `-p` warn and fall back to faux, which is also correct.
 - Piped stdin or a non-terminal stdout also selects print mode: running bare `ask` in a script does not open the TUI.

@@ -31,6 +31,7 @@ Preconditions: Python 3, Go, `tui-test` 0.1.0-beta.2 on `PATH` (`tui-test --vers
 
 ## Gotchas
 
+- `ask-in-process` fails at `e677349` and `6cadae5`: with a linked `ASK_HOME` and no leader, a log line (`WARN old task output was not removed: unsafe directory`) is drawn over the prompt row. This is a product defect, not a harness defect. Do not weaken the case.
 - Do not use Python `-O`: assertions would be disabled.
 - `--artifacts` must not exist yet. A rerun needs a new path.
 - The runner fails when product files (`cmd`, `internal`, `pkg`, `proto`, `migrations`, ...) change between its start and end. Do not edit code during a run.
