@@ -414,6 +414,7 @@ func TestTranslateCycleEndReasons(t *testing.T) {
 		"blocked":            "✗ Error (blocked): ",
 		"max-tokens":         "✗ Error (max-tokens): ",
 		"continuation-limit": "✗ Error (continuation-limit): ",
+		"tool-loop":          "✗ Error (tool-loop): ",
 	} {
 		x := newTx(t)
 		x.feed(&protocol.CycleEnd{Reason: reason}, &protocol.AgentSettled{})
@@ -422,6 +423,13 @@ func TestTranslateCycleEndReasons(t *testing.T) {
 	x := newTx(t)
 	x.feed(&protocol.CycleEnd{Reason: "completed"}, &protocol.AgentSettled{})
 	require.Empty(t, x.rows(), "a completed cycle adds nothing")
+
+	x = newTx(t)
+	x.feed(&protocol.CycleEnd{Reason: "tool-loop"}, &protocol.AgentSettled{})
+	// The rows wrap, so the words are compared with the spaces joined.
+	text := strings.Join(strings.Fields(strings.Join(x.rows(), " ")), " ")
+	require.Contains(t, text, "The agent repeated the same tool calls without progress.")
+	require.Contains(t, text, "Send a prompt to go on.")
 }
 
 func TestTranslateCancelMarkerAtSettleOnly(t *testing.T) {

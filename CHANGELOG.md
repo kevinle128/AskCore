@@ -8,6 +8,7 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Added
 
+- **Agent:** Ask reminds the model when it repeats the same tool calls, and it stops the run after 10 steps with no new tool result; the TUI shows a notice, `ask -p` writes an error line and exits with code 1, ACP answers `max_turn_requests` with the reason `tool-loop`, and `ask connect` adds `reason=` to its result lines.
 - **Background jobs:** A background `bash` job that prints no output for 5 minutes sends the model a stall notice and the job runs on. The TUI draws `still running · no output for 5 minutes`. `ASK_BG_STALL_MS` changes the time; `0` turns the notice off.
 - **CLI:** `--system-prompt <text|file>` replaces the default system prompt, and `--append-system-prompt <text|file>` adds text after it. A value that names an existing file is read as a file. All prompt text of the flags is at most 256 KiB.
 - **CLI:** `-t` / `--tools <names>` keeps only the named built-in tools, and `-nt` / `--no-tools` keeps none. A name that is not a built-in tool, or `-t` together with `-nt`, exits 1.

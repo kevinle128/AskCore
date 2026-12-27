@@ -630,6 +630,8 @@ func (t *Translator) onCycleEnd(e *protocol.CycleEnd, out *[]tea.Msg) {
 		t.writeNotice("max-tokens", "The reply reached the output limit.", "Send a follow-up to continue.", out)
 	case "continuation-limit":
 		t.writeNotice("continuation-limit", "The run reached its limit of automatic continuations.", "Send a prompt to go on.", out)
+	case "tool-loop":
+		t.writeNotice("tool-loop", "The agent repeated the same tool calls without progress.", "Send a prompt to go on.", out)
 	}
 }
 

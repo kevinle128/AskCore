@@ -130,6 +130,7 @@ func TestACPWireResultsRoundTrip(t *testing.T) {
 		ACPUsageResult{Attempts: []ACPUsageRow{{AttemptID: "a", Outcome: "completed", Usage: &Usage{Input: 1, Reasoning: &one}}, {AttemptID: "b", Outcome: "failed"}}, Complete: false},
 		ACPResetResult{SessionID: "s", Epoch: "e2"},
 		ACPContinueResult{StopReason: "end_turn"},
+		ACPContinueResult{StopReason: "max_turn_requests", Reason: "tool-loop"},
 	} {
 		data, err := json.Marshal(v)
 		if err != nil {
@@ -142,6 +143,22 @@ func TestACPWireResultsRoundTrip(t *testing.T) {
 		again, _ := json.Marshal(back.Elem().Interface())
 		if string(again) != string(data) {
 			t.Fatalf("round trip changed %T: %s -> %s", v, data, again)
+		}
+	}
+}
+
+// The cycle reason is on the wire only when the run had a cycle.
+func TestACPWireContinueReason(t *testing.T) {
+	for want, v := range map[string]ACPContinueResult{
+		`{"stopReason":"max_turn_requests","reason":"tool-loop"}`: {StopReason: "max_turn_requests", Reason: "tool-loop"},
+		`{"stopReason":"end_turn"}`:                               {StopReason: "end_turn"},
+	} {
+		data, err := json.Marshal(v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(data) != want {
+			t.Fatalf("got %s, want %s", data, want)
 		}
 	}
 }

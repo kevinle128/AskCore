@@ -45,6 +45,9 @@ type turnState struct {
 	moreTools bool
 	// ranTool is set when at least one tool body started in this turn.
 	ranTool bool
+	// reminders are the texts that the repeated calls of this turn ask for.
+	// They go to the next turn.
+	reminders []string
 	// tools is the tool set of this turn. The model is told about it before
 	// the request, and the act stage runs calls against it, so the declared
 	// and the executable tools are the same even if the registry changes.
@@ -86,6 +89,11 @@ type steerStage struct{}
 func (steerStage) name() string { return "steer" }
 
 func (steerStage) run(l *loop) (flow, error) {
+	// New human input changes the context, so a repeat across it is not a loop.
+	// The claim is enough: input that admission rejects clears the record too.
+	if slices.ContainsFunc(l.pending, func(in input) bool { return in.origin == originHuman }) {
+		l.repeats.reset()
+	}
 	dec, err := l.admit()
 	if err != nil {
 		return flowEndRun, err
@@ -227,6 +235,9 @@ func (actStage) run(l *loop) (flow, error) {
 	l.ts.results = batch.messages
 	l.ts.moreTools = !batch.terminate
 	l.ts.ranTool = batch.ran
+	// Every turn with tool calls counts, also one that will end the run: a
+	// notice can start the next run, and that run keeps the count.
+	l.ts.reminders = l.repeats.observe(calls, batch.messages)
 	return flowNext, nil
 }
 
@@ -278,6 +289,17 @@ func (decideStage) run(l *loop) (flow, error) {
 	if ts.failed() || decision == pipeline.End {
 		return flowEndRun, nil
 	}
+	// The model keeps asking for tools and gets nothing new: the cycle stops.
+	// The flow is flowIdle, so queued input still starts its own cycle. A
+	// cancelled run keeps its own path and ends as aborted.
+	if l.ctx.Err() == nil && ts.moreTools && l.repeats.noNewResultSteps() >= repeatStopSteps {
+		l.cycle.settle(ReasonToolLoop)
+		return flowIdle, nil
+	}
+	// The reminders come before the input that the boundary claims, so the
+	// model reads them right after the tool results. They also keep the turn
+	// going when the batch asked to terminate.
+	l.pending = append(l.pending, l.reminderInputs(ts.reminders)...)
 	// The turn boundary takes all steering messages, after the whole tool
 	// batch. Context items ride with it only after tool work: a context item
 	// alone, such as the notice of a quiet task, must not start a request that
@@ -311,6 +333,20 @@ func (decideStage) run(l *loop) (flow, error) {
 		return flowIdleContinue, nil
 	}
 	return flowIdle, nil
+}
+
+// reminderInputs makes one input for each reminder text.
+func (l *loop) reminderInputs(texts []string) []input {
+	out := make([]input, len(texts))
+	for i, text := range texts {
+		id := newRunID()
+		if l.in != nil {
+			id = l.in.nextID()
+		}
+		msg := protocol.UserMessage{Content: []protocol.UserBlock{protocol.Text{Text: text}}, Timestamp: l.clock().UnixMilli()}
+		out[i] = input{id: id, msg: msg, origin: originTool}
+	}
+	return out
 }
 
 // endRun closes the open cycle and emits agent_end with the messages that

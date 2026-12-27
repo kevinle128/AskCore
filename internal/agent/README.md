@@ -17,6 +17,7 @@ Control handlers and observers must not become a second loop or writer.
 | Tool snapshot, body pool, exclusive barriers, and ordered outcomes | [tool_coordinator.go](tool_coordinator.go), [loop_tools.go](loop_tools.go) |
 | Repair of an uncertain open turn without re-execution | [tool_repair.go](tool_repair.go) |
 | Cycle identity and termination reasons | [lifecycle.go](lifecycle.go) |
+| Reminders for repeated tool calls and the counters of the `tool-loop` stop | [repeat.go](repeat.go) |
 | Ordered local listeners and posted events | [emit.go](emit.go) |
 | Consistent follow snapshot, stream baseline, cursor, and epoch | [follow.go](follow.go) |
 | System prompt and tool declaration changes | [systemprompt.go](systemprompt.go), [loop_tool_changes.go](loop_tool_changes.go) |
@@ -54,6 +55,8 @@ A tool body that started must finish before the run settles or disposal complete
 Drain has no time bound; a tool must cooperate with cancellation.
 Repair records uncertainty rather than repeating a potentially external side effect.
 See [coordinator](tool_coordinator.go), [repair](tool_repair.go), and [tool cancellation contract](../tools/types.go).
+
+A guard watches for repeated tool calls in one conversation. Its key is the tool name and the canonical JSON arguments. The third, fifth and eighth identical call in a row give the model a system reminder after the tool results. A claimed human input clears the guard, also when admission rejects it, and Reset starts a new guard; `Continue`, task notices and tool context do not clear it. The guard also counts the steps in a row with no new pair of call and result, and the steps in a row with the same calls in any order; when the larger count is 3, 5 or 8, it sends one reminder of its own, unless the chain of identical calls gave one in that step. The result of a pair is its content and its error flag. The count of steps with no new pair is 1 at a step with a new pair. The cycle ends with reason `tool-loop` when that count reaches 10, unless the batch asked to terminate or the run was cancelled. The stop runs no `StopTurn` and sends no reminder of its step. Queued steering and one follow-up, also a wake notice, start a new cycle, and queued context items go with it. Context items alone stay queued for the next admission.
 
 ## Extension and observation boundaries
 

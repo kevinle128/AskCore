@@ -403,7 +403,7 @@ func stopReason(reason string) sdk.StopReason {
 		return sdk.StopReasonMaxTokens
 	case "blocked":
 		return sdk.StopReasonRefusal
-	case "continuation-limit":
+	case "continuation-limit", "tool-loop":
 		return sdk.StopReasonMaxTurnRequests
 	}
 	return sdk.StopReasonEndTurn
@@ -444,7 +444,11 @@ func (a *Adapter) Prompt(ctx context.Context, req sdk.PromptRequest) (sdk.Prompt
 	if err := runError(res); err != nil {
 		return sdk.PromptResponse{}, requestError(err)
 	}
-	return sdk.PromptResponse{StopReason: stopReason(res.Reason)}, nil
+	out := sdk.PromptResponse{StopReason: stopReason(res.Reason)}
+	if res.Reason != "" {
+		out.Meta = map[string]any{protocol.ACPStopMetaKey: protocol.ACPStopMeta{Reason: res.Reason}}
+	}
+	return out, nil
 }
 
 // Cancel aborts the active run of a session. It never blocks, because the SDK

@@ -121,8 +121,8 @@ type CycleStart struct {
 }
 
 // CycleEnd closes an input cycle. Reason is one of completed, blocked,
-// max-tokens, aborted, error or continuation-limit. Cause is set only for
-// reason aborted and is one of user, deadline, output, disposed or canceled.
+// max-tokens, aborted, error, continuation-limit or tool-loop. Cause is set only
+// for reason aborted and is one of user, deadline, output, disposed or canceled.
 // Code is set only for reason error: it is the code of the failure that ended
 // the cycle (RATE_LIMIT, AUTH, SERVER and so on, or UNKNOWN for an error that
 // holds no provider fact).
