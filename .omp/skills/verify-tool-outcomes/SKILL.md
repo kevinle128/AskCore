@@ -50,7 +50,7 @@ Run this whenever `verify.py` says `STALE`, or a diff touches a file in the Cove
 
 ## Coverage
 
-Sync commit: `6cadae5e6af33fc720b78e470636c0b019f08874`
+Sync commit: `21b7de34823e9e438f2f6b273a9a57bfb585bc71`
 
 | Model action or variable | Code |
 |---|---|
