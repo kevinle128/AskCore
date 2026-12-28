@@ -56,6 +56,10 @@ type askTerm struct {
 type askTermOptions struct {
 	// typeAhead is written to the terminal before the process starts.
 	typeAhead string
+	// args are the command line arguments of the process.
+	args []string
+	// dir is the working directory. Empty makes a new temporary one.
+	dir string
 }
 
 // interactiveEnv is the environment of an interactive test process.
@@ -83,8 +87,11 @@ func startAskTerm(t *testing.T, bin, home string, o askTermOptions, extraEnv ...
 		require.NoError(t, err)
 	}
 
-	cmd := exec.Command(bin)
-	cmd.Dir = t.TempDir()
+	cmd := exec.Command(bin, o.args...)
+	cmd.Dir = o.dir
+	if cmd.Dir == "" {
+		cmd.Dir = t.TempDir()
+	}
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = slave, slave, a.stderr
 	cmd.Env = interactiveEnv(home, extraEnv...)
 	// The process has no controlling terminal. When the session leader of a
@@ -449,6 +456,21 @@ func TestInteractiveEarlyInputKept(t *testing.T) {
 	a.waitFor("the draft cleared", func(rows []string) bool {
 		return !containsRow(rows, "typed early") && containsRow(rows, "Ask anything")
 	})
+	a.write("\x04")
+	require.Equal(t, 0, a.waitExit(), a.stderr.String())
+	a.requireRestored()
+}
+
+// The footer row shows the usage of the session after a reply. The faux
+// provider has a free tier, so its cost is $0.00.
+func TestInteractiveFooterShowsCostAfterReply(t *testing.T) {
+	bin, home := newE2EHome(t)
+	a := startAskTerm(t, bin, home, askTermOptions{})
+	a.waitText("Ask anything")
+	requireLeaderLink(t, a, bin, home)
+	require.False(t, footerHas(a.rows(), "$"), "no cost before the first reply: %q", footerRowOf(a.rows()))
+	a.write("hello there\r")
+	a.waitFor("the cost in the footer row", func(rows []string) bool { return footerHas(rows, "$0.00") })
 	a.write("\x04")
 	require.Equal(t, 0, a.waitExit(), a.stderr.String())
 	a.requireRestored()

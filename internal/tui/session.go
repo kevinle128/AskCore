@@ -175,11 +175,17 @@ type sessionView struct {
 	baseline protocol.ACPCursor
 	// starts are the block ids of the fallback and dropped-level notices that
 	// wait for the state.
-	starts    [][2]string
-	trace     string
-	thinking  protocol.ThinkingLevel
-	thinkTry  protocol.ThinkingLevel
-	ctxTokens int64
+	starts   [][2]string
+	trace    string
+	thinking protocol.ThinkingLevel
+	thinkTry protocol.ThinkingLevel
+	// usage is the last usage total of the session; the zero value means none is
+	// known. usageSeq numbers the usage calls, and usageApplied is the number of
+	// the call whose answer was applied last, so an answer that arrives late
+	// does not replace a newer one.
+	usage        protocol.UsageTotals
+	usageSeq     uint64
+	usageApplied uint64
 	// modelReq numbers the set-model requests. Only the answer to the latest
 	// request, in the generation it started in, changes the model.
 	modelReq uint64
@@ -332,11 +338,16 @@ func callContext() (context.Context, context.CancelFunc) {
 
 // ---- display helpers ----
 
-// ShortID shortens a session or leader id for display. The ids of the leader
-// are long random hex strings; four characters tell them apart on one machine.
+// ShortID shortens a session or leader id for display to four characters.
+// Random hex ids (the leader) differ anywhere, so it keeps the first four. A
+// session id is decimal digits that start with a time stamp: ids made close
+// together share their first digits, so it keeps the last four.
 func ShortID(id string) string {
 	id = strings.TrimPrefix(id, "sess_")
 	if r := []rune(id); len(r) > 8 {
+		if strings.Trim(id, "0123456789") == "" {
+			return string(r[len(r)-4:])
+		}
 		return string(r[:4])
 	}
 	return id

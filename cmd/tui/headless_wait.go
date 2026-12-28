@@ -123,6 +123,9 @@ type replyPrinter struct {
 	code    int
 	// cycleRun and cycleReason are of the last cycle that ended.
 	cycleRun, cycleReason string
+	// overflowRuns holds the runs that ended a cycle with a context overflow.
+	// cycle_end comes before the agent_settled of its run.
+	overflowRuns map[string]bool
 }
 
 func newReplyPrinter(ag *agent.Agent, out, stderr io.Writer, prompts int) *replyPrinter {
@@ -142,11 +145,20 @@ func (p *replyPrinter) promptRun(runID string) {
 	}
 }
 
-// cycleEnded records how a cycle of a run ended.
-func (p *replyPrinter) cycleEnded(runID, reason string) {
+// cycleEnded records how the last cycle of a run ended, and each run that
+// ended a cycle with a context overflow, so that settled can give the exit
+// code and the text of that failure.
+func (p *replyPrinter) cycleEnded(ev *protocol.CycleEnd) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.cycleRun, p.cycleReason = runID, reason
+	p.cycleRun, p.cycleReason = ev.Env().RunID, ev.Reason
+	if ev.Cause != contextOverflowCause {
+		return
+	}
+	if p.overflowRuns == nil {
+		p.overflowRuns = map[string]bool{}
+	}
+	p.overflowRuns[ev.Env().RunID] = true
 }
 
 // settled writes the reply of the run that emitted agent_settled: the reply of
@@ -160,6 +172,8 @@ func (p *replyPrinter) settled(runID string) {
 	}
 	msgs := p.ag.State().Messages
 	p.mu.Lock()
+	overflow := p.overflowRuns[runID]
+	delete(p.overflowRuns, runID)
 	var part []protocol.Message
 	switch {
 	case !p.first:
@@ -179,7 +193,7 @@ func (p *replyPrinter) settled(runID string) {
 	p.mu.Unlock()
 
 	// The write runs without the lock: it can block on a full stdout.
-	code := printReply(part, p.out, p.stderr)
+	code := printReply(part, overflow, p.out, p.stderr)
 	if toolLoop {
 		report(p.stderr, "Error: The agent repeated the same tool calls without progress.")
 		code = 1

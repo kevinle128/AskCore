@@ -1052,7 +1052,7 @@ func TestToolLoopStopInterleavings(t *testing.T) {
 	})
 
 	t.Run("reset after the stop", func(t *testing.T) {
-		log := func() sessions.Writer { return &sessions.MemoryLog{} }
+		log := func() (sessions.Writer, error) { return &sessions.MemoryLog{}, nil }
 		r := newLoopRig(t, func(c *agent.Config) { c.NewContext = log }, same("probe"))
 		r.run(t, ten...)
 		require.NoError(t, r.a.WaitForIdle(context.Background()))

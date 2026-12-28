@@ -11,14 +11,14 @@ JSON compatibility is deliberate: the public headless event projection remains P
 | Planned UI extension wire contracts | [TUI architecture](../../docs/tui-architecture.md); public author API belongs in [askui](../askui/README.md) |
 | Provider account methods (`_ask/providers/*`), login shapes, fixed reason tokens | [acp_providers.go](acp_providers.go), tests in [acp_providers_test.go](acp_providers_test.go) |
 | Project trust methods (`_ask/trust/state`, `_ask/trust/set`), the `session/new` override key `_meta["ask.dev/trust"]`, the session trust and settings diagnostic of `_ask/session/state`, and the `defaultNotSaved` reasons of `set_model` | [acp_trust.go](acp_trust.go), tests in [acp_trust_test.go](acp_trust_test.go); behavior in [internal/acp](../../internal/acp/README.md#project-trust) |
-| Per-session flags of `session/new`: the `_meta["ask.dev/session"]` key, `ACPSessionOptions` (prompt, tool and model options) and their bounds, and the `_meta["ask.dev/appliedOptions"]` echo (`ACPAppliedOptions`); additive, no leader protocol bump | [acp_session.go](acp_session.go), tests in [acp_session_test.go](acp_session_test.go) |
+| Per-session flags of `session/new`: the `_meta["ask.dev/session"]` key, `ACPSessionOptions` (prompt, tool and model options) and their bounds, the `_meta["ask.dev/appliedOptions"]` echo (`ACPAppliedOptions`), the `noSession` flag, and the `_meta["ask.dev/sessionId"]` key of a `session/load` result that joined a live session; additive, no leader protocol bump | [acp_session.go](acp_session.go), tests in [acp_session_test.go](acp_session_test.go) |
 | Model fields of the session methods: `scope` and `diagnostics` of `get_available_models` (`ACPScopedModel`), `thinkingLevel` of `set_model`, `levelDropped` of `_ask/session/state` (`ACPLevelDropped` and its notice text); all optional | [acp.go](acp.go), tests in [acp_session_test.go](acp_session_test.go) |
 | `JobNotice` and `ParseJobNotice`: the text of the completion notice, the stall notice (`Status` `running`) and the background time limit notice of a job, as `internal/jobs` writes it | [job_notice.go](job_notice.go), tests in [job_notice_test.go](job_notice_test.go); text sync test in [internal/jobs](../../internal/jobs/README.md) |
 | `ReminderText` (trusted `Frame` and escaped `Quote` text in a system reminder), and the seed item types `context-file` and `skill-list` | [reminder.go](reminder.go), tests in [reminder_test.go](reminder_test.go) |
 | The skill list method `_ask/session/skills` (`ACPSkillsResult`) and the text of a `/skill:<name>` prompt after expansion (`SkillInput`, and `SkillInputCommand` that reads it back for display) | [acp_skills.go](acp_skills.go), [skill_input.go](skill_input.go), tests in [acp_skills_test.go](acp_skills_test.go) |
 | ACP method names, `_ask/*` DTOs, error kinds and codes, event identity | [acp.go](acp.go), tests in [acp_test.go](acp_test.go); SDK and schema pins in [conformance report](../../plans/reports/conformance-261007-h13a-sdk.md); roadmap: [H13](../../plans/260930-2254-pi-feature-inventory-go-roadmap/roadmap.md) |
 | Leader socket frames, control and status payloads, protocol and frame limits (the optional `commitTime` and `devStamp` build stamps in register, registered, status and `ask version --json`), the `ask version --json` payload | [leader.go](leader.go), tests in [leader_test.go](leader_test.go); behavior in [internal/leader](../../internal/leader/README.md) |
-| Messages, content, usage, and tool declarations | [message.go](message.go), [content.go](content.go), [usage.go](usage.go), [tool.go](tool.go) |
+| Messages, content, usage, usage totals (`UsageTotals`), and tool declarations | [message.go](message.go), [content.go](content.go), [usage.go](usage.go), [tool.go](tool.go) |
 | Agent event types and sequencing envelope (`model_update` carries the model of an Agent; all fields empty means no model) | [events.go](events.go) |
 | Provider stream events and message reconstruction | [stream_events.go](stream_events.go), [builder.go](builder.go) |
 | Exact JSON and JSONL projection | [codec.go](codec.go) |
@@ -28,7 +28,7 @@ JSON compatibility is deliberate: the public headless event projection remains P
 
 The package holds no SDK type. Sequence counters are decimal strings. A turn has no ID of its own: name it with `cycleId` and the sequence.
 Errors carry one `ACPErrorKind` and no provider text. `ACPErrorMessage` returns the one fixed text of a kind, and `ACPErrorCode` its JSON-RPC code.
-The kinds are `unknown_session`, `not_initialized`, `busy`, `disposed`, `no_api_key`, `queue_full`, `invalid_model`, `invalid_content`, `invalid_params`, `invalid_state`, `cancelled`, `unsupported`, `output_failure` and `internal`. The leader adds `not_driver` (-32015) and `client_not_initialized` (-32016). `model_access` is -32017, `no_model` -32018 (the session has no model) and `provider_busy` -32019.
+The kinds are `unknown_session`, `not_initialized`, `busy`, `disposed`, `no_api_key`, `queue_full`, `invalid_model`, `invalid_content`, `invalid_params`, `invalid_state`, `cancelled`, `unsupported`, `output_failure` and `internal`. The leader adds `not_driver` (-32015) and `client_not_initialized` (-32016). `model_access` is -32017, `no_model` -32018 (the session has no model) and `provider_busy` -32019. `session_in_use` (-32021) answers a `session/load` of a session that another process holds or that the host runs already.
 `invalid_params` means a request that cannot be decoded or whose value is out of range. `invalid_state` means a well-formed call that the current log does not allow, such as continuing an empty log or one that ends with an assistant message.
 
 ## Leader wire rules
@@ -54,7 +54,7 @@ The final message is authoritative when streaming updates contained unfinished t
 A max-tokens completion cannot execute those incomplete calls.
 The [attempt owner](../../internal/agent/loop_stream.go) and [codec tests](codec_test.go) own this boundary.
 
-The headless JSON stream ends with agent_settled.
+The headless JSON stream ends with agent_settled. The event has an optional `usage` object (`UsageTotals`); a reader must accept its absence.
 Disposal then reaches Go observers as agent_disposed, which is omitted from that JSON stream.
 See [headless JSON writer](../../cmd/tui/headless_json.go) and [disposal fixture](../../cmd/tui/headless_lifecycle_test.go).
 Preparation failure is the deliberate compatibility exception: no user input is committed or published before the failure wrapper.
