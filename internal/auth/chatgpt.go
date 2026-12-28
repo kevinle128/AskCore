@@ -45,9 +45,14 @@ func (n *native) chatGPTLogin(ctx context.Context, r LoginRequest, old settings.
 	}
 	redirect := "http://127.0.0.1:1455/auth/callback"
 	params := url.Values{"client_id": {client}, "agent_name_hint": {"Ask"}, "ext_agent_host_id": {"urn:uuid:" + strings.ToLower(r.HostID)}, "response_type": {"code"}, "redirect_uri": {redirect}, "resource": {"https://api.openai.com/v1"}, "scope": {chatGPTScope}, "state": {state}, "code_challenge": {challenge}, "code_challenge_method": {"S256"}, "nonce": {nonce}}
-	a, e := awaitAuthorization(ctx, r, "https://auth.openai.com/api/accounts/authorize?"+params.Encode(), redirect, state, true, true)
+	// Only a first registration gets the issued client in the callback; a
+	// returning sign-in already knows it, and the server can omit it.
+	a, e := awaitAuthorization(ctx, r, "https://auth.openai.com/api/accounts/authorize?"+params.Encode(), redirect, state, true, !returning)
 	if e != nil {
 		return settings.Credential{}, e
+	}
+	if returning && a.client == "" {
+		a.client = client
 	}
 	if returning && a.client != client {
 		return settings.Credential{}, errors.New("auth: issued client changed")

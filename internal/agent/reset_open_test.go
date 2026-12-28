@@ -2,6 +2,7 @@ package agent_test
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"sync"
 	"testing"
@@ -13,6 +14,7 @@ import (
 	"AskCore/internal/agent"
 	"AskCore/internal/providers/faux"
 	"AskCore/internal/sessions"
+	"AskCore/internal/tasks"
 )
 
 // slowSecondLog makes a NewContext whose second call (the one of Reset) waits
@@ -94,4 +96,32 @@ func TestResetClosesNewLogWhenARunStartsDuringOpen(t *testing.T) {
 
 	a.Abort()
 	require.NoError(t, <-promptDone)
+}
+
+// A reset whose new log does not open keeps the conversation, so it also keeps
+// the record of repeated tool calls of that conversation.
+func TestResetOpenFailureKeepsRepeatGuard(t *testing.T) {
+	call := one("probe", nil)
+	opened := 0
+	errOpen := errors.New("no space for a new session")
+	r := newLoopRig(t, func(c *agent.Config) {
+		c.NewContext = func() (sessions.Writer, error) {
+			if opened++; opened > 1 {
+				return nil, errOpen
+			}
+			return &sessions.MemoryLog{}, nil
+		}
+	}, same("probe"))
+	r.run(t, script(times(9, call), say("done"))...)
+
+	require.ErrorIs(t, r.a.Reset(), errOpen)
+
+	// A notice resets no record, so this run continues the count of the first.
+	r.p.Set(call, faux.Say("not reached"))
+	_, err := agent.NoticesForTest(r.a).Notify(tasks.NoticeWake, note("task done"))
+	require.NoError(t, err)
+	require.NoError(t, r.a.WaitForIdle(context.Background()))
+
+	assert.Equal(t, []string{"completed", "tool-loop"}, r.reasons())
+	assert.Equal(t, 11, r.p.Calls())
 }

@@ -30,6 +30,9 @@ const (
 	// ReasonContinuationLimit: the cycle stopped after too many empty
 	// continuations.
 	ReasonContinuationLimit CycleReason = "continuation-limit"
+	// ReasonToolLoop: the cycle stopped after too many turns in a row with tool
+	// calls that gave no new result.
+	ReasonToolLoop CycleReason = "tool-loop"
 )
 
 // The outcomes of a model request, as attempt_end reports them.

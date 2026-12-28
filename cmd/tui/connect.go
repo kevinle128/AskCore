@@ -556,10 +556,16 @@ func (c *lineClient) prompt(text string) {
 			return
 		}
 		var out struct {
-			StopReason string `json:"stopReason"`
+			StopReason string                     `json:"stopReason"`
+			Meta       map[string]json.RawMessage `json:"_meta"`
 		}
 		_ = json.Unmarshal(res, &out)
-		c.out.printf("result session=%s stop=%s", sid, out.StopReason)
+		reason := ""
+		var stop protocol.ACPStopMeta
+		if json.Unmarshal(out.Meta[protocol.ACPStopMetaKey], &stop) == nil && stop.Reason != "" {
+			reason = " reason=" + stop.Reason
+		}
+		c.out.printf("result session=%s stop=%s%s", sid, out.StopReason, reason)
 	}()
 }
 

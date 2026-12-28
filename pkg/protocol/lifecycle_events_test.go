@@ -17,6 +17,7 @@ func lifecycleEvents() []Event {
 		&AttemptEnd{Envelope: env(5), AttemptID: "a1", Outcome: "failed"},
 		&TurnStart{Envelope: env(6), CycleID: "c1"},
 		&TurnEnd{Envelope: env(7), CycleID: "c1", Message: finalAssistant(), ToolResults: []ToolResultMessage{}},
+		&CycleEnd{Envelope: env(8), CycleID: "c1", Reason: "tool-loop"},
 	}
 }
 

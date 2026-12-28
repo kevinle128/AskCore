@@ -21,7 +21,7 @@
 Preconditions: a fresh `new-run`, `doctor` printed `OK`, `RUN` set. The helper sets `ASK_FAUX=1` and a work folder cwd for the child.
 
 - **Whole journey.** Run `python3 $S acp $RUN --text "echo hi"`. It sends `initialize` (`protocolVersion` 1), `session/new` (`cwd`, `mcpServers: []`) and `session/prompt`, then closes stdin. It prints one JSON line, expected `{"stopReason": "end_turn", "exit": 0, "update_kinds": ["agent_message_chunk", "tool_call", "tool_call_update"], "updates": 5, "ok": true}` and exits `0`.
-- **Transcript.** `/tmp/ask-verify-evidence/$RUN/acp-transcript.jsonl` has every line in both directions (`dir` is `out` or `in`). The `initialize` result has `agentInfo.name` `ask` and `sessionCapabilities.close`; the prompt result has `stopReason`.
+- **Transcript.** `/tmp/ask-verify-evidence/$RUN/acp-transcript.jsonl` has every line in both directions (`dir` is `out` or `in`). The `initialize` result has `agentInfo.name` `ask` and `sessionCapabilities.close`; the prompt result has `stopReason` and `_meta["ask.dev/stop"].reason`.
 - **Order check.** `printf '{"jsonrpc":"2.0","id":2,"method":"session/new","params":{"cwd":"'$PWD'","mcpServers":[]}}\n' | ASK_FAUX=1 $ASK acp`. The answer is error `-32600`, `initialize the connection first`, `data.kind` `not_initialized`. Exit `0` at end of input.
 - **Flags.** `$ASK acp --approve --no-approve` exits `1`.
 - **Failure path.** `python3 $S acp $RUN --text "fail boom"` prints `{"stopReason": null, ... "ok": false}` and exits `1` (the `session/prompt` answer is not a result with `end_turn`; read the `in` entry with `id` 3 in the transcript for the error). The helper is correct to fail it; do not edit it to pass.

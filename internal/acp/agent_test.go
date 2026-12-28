@@ -141,7 +141,7 @@ func TestAdapterPromptSettlesAfterUpdatesAndRejectsBusy(t *testing.T) {
 	rel()
 	f := p.await(id)
 	require.Nil(t, f.Error, "%+v", f.Error)
-	require.JSONEq(t, `{"stopReason":"end_turn"}`, string(f.Result))
+	require.JSONEq(t, `{"stopReason":"end_turn","_meta":{"ask.dev/stop":{"reason":"completed"}}}`, string(f.Result))
 	respAt := p.responseIndex(id)
 	require.Greater(t, respAt, p.lastNoteIndex("session/update"), "the result follows every update")
 	require.Contains(t, p.updateKinds(), "agent_message_chunk")
@@ -200,7 +200,7 @@ func TestAdapterCancelStopsRunAndReturnsCancelled(t *testing.T) {
 	p.notify("session/cancel", map[string]any{"sessionId": sid})
 	f := p.await(id)
 	require.Nil(t, f.Error, "%+v", f.Error)
-	require.JSONEq(t, `{"stopReason":"cancelled"}`, string(f.Result))
+	require.JSONEq(t, `{"stopReason":"cancelled","_meta":{"ask.dev/stop":{"reason":"aborted"}}}`, string(f.Result))
 	// A cancel of an unknown or idle session changes nothing and sends no frame.
 	before := len(p.snapshotLines())
 	p.notify("session/cancel", map[string]any{"sessionId": "sess_missing"})
@@ -245,7 +245,7 @@ func TestAdapterRequestCancellationWithStringID(t *testing.T) {
 	rel()
 	f := p.awaitRaw(`"abc"`)
 	require.Nil(t, f.Error, "%+v", f.Error)
-	require.JSONEq(t, `{"stopReason":"end_turn"}`, string(f.Result))
+	require.JSONEq(t, `{"stopReason":"end_turn","_meta":{"ask.dev/stop":{"reason":"completed"}}}`, string(f.Result))
 }
 
 func TestAdapterNoStartFailureReturnsMappedErrorAndNextPromptIsFree(t *testing.T) {
@@ -467,7 +467,7 @@ func TestAdapterCancelWaitsForStartedToolBody(t *testing.T) {
 	rel()
 	f := p.await(id)
 	require.Nil(t, f.Error, "%+v", f.Error)
-	require.JSONEq(t, `{"stopReason":"cancelled"}`, string(f.Result))
+	require.JSONEq(t, `{"stopReason":"cancelled","_meta":{"ask.dev/stop":{"reason":"aborted"}}}`, string(f.Result))
 	require.Greater(t, p.responseIndex(id), p.lastNoteIndex("session/update"))
 }
 

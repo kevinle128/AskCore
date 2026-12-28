@@ -121,6 +121,8 @@ type replyPrinter struct {
 	first   bool // the reply of the last prompt was printed
 	seen    int
 	code    int
+	// cycleRun and cycleReason are of the last cycle that ended.
+	cycleRun, cycleReason string
 	// overflowRuns holds the runs that ended a cycle with a context overflow.
 	// cycle_end comes before the agent_settled of its run.
 	overflowRuns map[string]bool
@@ -143,14 +145,16 @@ func (p *replyPrinter) promptRun(runID string) {
 	}
 }
 
-// cycleEnded records a run whose cycle ended with a context overflow, so that
-// settled can give the exit code and the text of that failure.
+// cycleEnded records how the last cycle of a run ended, and each run that
+// ended a cycle with a context overflow, so that settled can give the exit
+// code and the text of that failure.
 func (p *replyPrinter) cycleEnded(ev *protocol.CycleEnd) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.cycleRun, p.cycleReason = ev.Env().RunID, ev.Reason
 	if ev.Cause != contextOverflowCause {
 		return
 	}
-	p.mu.Lock()
-	defer p.mu.Unlock()
 	if p.overflowRuns == nil {
 		p.overflowRuns = map[string]bool{}
 	}
@@ -159,7 +163,9 @@ func (p *replyPrinter) cycleEnded(ev *protocol.CycleEnd) {
 
 // settled writes the reply of the run that emitted agent_settled: the reply of
 // the last prompt, then the reply of each run after it. Runs before the last
-// prompt print nothing, as before the wait existed.
+// prompt print nothing, as before the wait existed. A run that stopped on a
+// repeated tool call ends on a tool result, so it also says why it stopped, and
+// it gives exit code 1.
 func (p *replyPrinter) settled(runID string) {
 	if !p.armed.Load() {
 		return
@@ -183,10 +189,15 @@ func (p *replyPrinter) settled(runID string) {
 		return
 	}
 	p.seen = len(msgs)
+	toolLoop := p.cycleRun == runID && p.cycleReason == string(agent.ReasonToolLoop)
 	p.mu.Unlock()
 
 	// The write runs without the lock: it can block on a full stdout.
 	code := printReply(part, overflow, p.out, p.stderr)
+	if toolLoop {
+		report(p.stderr, "Error: The agent repeated the same tool calls without progress.")
+		code = 1
+	}
 	p.mu.Lock()
 	p.code = code
 	p.mu.Unlock()

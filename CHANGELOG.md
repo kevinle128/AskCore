@@ -8,6 +8,7 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Added
 
+- **Agent:** Ask reminds the model when it repeats the same tool calls, and it stops the run after 10 steps with no new tool result; the TUI shows a notice, `ask -p` writes an error line and exits with code 1, ACP answers `max_turn_requests` with the reason `tool-loop`, and `ask connect` adds `reason=` to its result lines.
 - **Sessions:** `ask -p`, the TUI, the leader, and `ask acp` save each session as a JSONL file under `<ASK_HOME>/sessions/<folder>/`. A write error stops the run, so a read-only `ASK_HOME` fails a run unless it uses `--no-session`.
 - **CLI:** `-c` / `--continue` continues the newest saved session of the folder that has an assistant reply (with none, it starts a new session), `--session <id>` continues one session, and `--no-session` saves nothing. They work in `ask -p` and in the TUI. A continued session starts on the model and thinking level of its log, unless `--model` is given.
 - **CLI:** A session has one writer. A second process that opens a held session exits 1 at once with the cause and the way out (a leader keeps a session after the TUI quits). A process that dies frees its session at once. Unix only.
@@ -122,6 +123,7 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Fixed
 
+- **Auth:** A returning ChatGPT sign-in no longer fails with `Invalid callback`. The server does not send the issued client back for a client that Ask saved, so Ask now uses the saved client.
 - **Agent:** A `PrepareRequest` hook that sets `off` on a session with no chosen thinking level now forces the lowest level of the model for its run. Before, the hook saw `off` for no chosen level, so its change was lost.
 - **Providers:** Anthropic models now show their thinking. Ask asks for a summary of the thinking (`display: "summarized"`). From Claude Opus 4.7 on, the thinking text was empty without it.
 - **Providers:** The `gpt-6` models (astra, luna, sol, terra) now send their thinking level and show it in the `/model` selector. `gpt-6-astra` and `gpt-6.1-sol` refuse "none", so thinking off in the selector uses their lowest effort.

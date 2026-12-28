@@ -78,7 +78,7 @@ AskCore/
 ├── proto/                 # gRPC definitions and bindings
 ├── third_party/           # Patched copies of acp-go-sdk and bubbletea
 ├── e2e/tui/               # Independent terminal E2E runner
-├── .claude/skills/        # Project skills
+├── .claude/skills/        # Project skills (verify-ask and verify-tool-outcomes are links to .omp/skills/)
 └── docs/  plans/
 ```
 
@@ -114,6 +114,7 @@ For TUI design files, follow the skill `.claude/skills/ask-tui-design`.
   Keep this runner outside the production Go module.
   Headless terminal results do not certify Terminal.app, iTerm2, or kitty.
 - `python3 e2e/tui/real_provider_scenarios.py acceptance` - By hand only: the provider-setup run of the built `ask` against real providers (`OPENAI_API_KEY` in the environment, a copy of an OAuth home, one short prompt). The runner removes every credential variable from the child and scans its output for key values. See `e2e/tui/README.md`
+- `verify-ask` skill (`.omp/skills/verify-ask`) - Drive the built `ask` as a user does and keep the proof, before you say that a change works. A new user-visible behavior gets an entry in its feature map. `verify-tool-outcomes` model-checks the tool batch; run it when a change touches a file in its Coverage table.
 - `FSFAULT_ENGINE=docker internal/testsupport/fsfault/run-tests.sh` - Run optional Linux filesystem fault tests; follow the [fixture setup](internal/testsupport/README.md#filesystem-fault-tests).
 
 ### The `ask` binary
@@ -150,7 +151,7 @@ The leader flows need a binary named `ask`. A client starts the leader from a bi
   Every agent (print mode, leader, `ask acp`, in-process TUI) has the built-in tools `read`, `write`, `edit`, `ls`, `grep` (needs `rg`), `find`, `bash`, `job_output`, `job_kill`, `job_list`, and `monitor`, plus the demo tool `echo`; see `docs/reference/tools.md` and `internal/tools/README.md`. A `bash` call that runs past its wait budget (default 120 s, maximum 600 s) continues as a background job, and a finished job sends the model a `<system-reminder>` notice. A `bash` job with no output for 5 minutes (`ASK_BG_STALL_MS`) sends a stall notice and runs on; the leader, `ask acp`, and the in-process TUI stop a `bash` job after 2 hours (`ASK_BG_LIMIT_MS`) and keep the timeouts of monitors. A job belongs to the conversation that started it: after a conversation reset the old jobs run on, hidden, and their notices are dropped. Background jobs end when the session ends. `ask -p` does not stop them after the last reply: it waits for them, prints the reply of each run that a notice starts, and stops the jobs that still run only when it exits. In print mode a background job has a time limit (10 min by default, 2 h at most; `ASK_PRINT_BG_LIMIT_MS`), the wait has an idle cap (`ASK_PRINT_BG_WAIT_CEILING_MS`), and `--max-turns N` ends the run after N turns. `ASK_DISABLE_BACKGROUND_TASKS=1` turns background jobs off in every mode. See [print mode background work](docs/cli.md#background-work-in-print-mode). `ASK_COMMAND_GUARD=1` blocks a short list of destructive commands (`rm -rf /`, `mkfs`, a fork bomb); it is off by default and is not a security boundary.
   A session keeps all of these tools unless `-t`, `-nt`, or the `defaultTools` setting selects fewer; see [docs/cli.md](docs/cli.md#tools).
   A context overflow (the provider refuses the prompt, or the reply reports more input than the model window) ends the run with the cause `context_overflow`, with no retry. Print mode writes `Context window exceeded: ...` on stderr and exits 1. The `agent_settled` event of `--mode json` can carry a `usage` object with the session totals. See [docs/cli.md](docs/cli.md#context-overflow-and-usage-totals).
-  Exit codes: 0 done, 1 error (print mode also on an assistant error or a context overflow; `--mode json` exits 0 on both), 130 SIGINT, 143 SIGTERM, 129 SIGHUP.
+  Exit codes: 0 done, 1 error (print mode also on an assistant error, a context overflow, and a stop for repeated tool calls; `--mode json` exits 0 on all three), 130 SIGINT, 143 SIGTERM, 129 SIGHUP.
 
 ## Better Fullstack project context
 

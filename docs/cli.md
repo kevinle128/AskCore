@@ -61,7 +61,9 @@ Input rules:
 - More messages run as follow-up prompts, in order.
 - An unknown flag is an error.
 
-Exit codes: 0 done; 1 for an argument or setup error, and in print mode for an assistant error or a context overflow; `--mode json` exits 0 on an assistant error and on a context overflow. In print mode the code comes from the last reply that the run printed. SIGINT, SIGTERM, and SIGHUP end the run, also during the wait for background work, with 130, 143, and 129.
+Exit codes: 0 done; 1 for an argument or setup error, and in print mode for an assistant error, a context overflow, or a stop for repeated tool calls; `--mode json` exits 0 on an assistant error, a context overflow, and a stop for repeated tool calls. In print mode the code comes from the last reply that the run printed. SIGINT, SIGTERM, and SIGHUP end the run, also during the wait for background work, with 130, 143, and 129.
+
+A run stops when the agent repeats tool calls for 10 steps with no new tool result. When a run that print mode prints stops in this way, print mode writes `Error: The agent repeated the same tool calls without progress.` to stderr, and the code of that run is 1. `--mode json` keeps its exit codes; the `cycle_end` line of the run has `"reason":"tool-loop"`.
 
 ### Context overflow and usage totals
 
@@ -534,6 +536,8 @@ It reads one line of stdin at a time:
 
 Output is one line for each event. The first word is one of `connected`, `session`, `live`, `update`, `result`, `error`, `follow`, `event`, `resync`, `question`, `detached`, `bye`. At the end of stdin the client waits for the prompts in flight and leaves. Leaving only detaches: the leader and its runs go on.
 
+The answer to a prompt is the line `result session=<id> stop=<ACP stop reason> reason=<cycle reason>`, for example `stop=max_turn_requests reason=tool-loop`. The line has no `reason=` when the answer of the leader has none.
+
 Exit codes: 0 left, 1 error or lost leader (also when the input ends after a prompt that ended because the leader closed), 130, 143, 129. A signal during setup, before the session starts, also exits with 130, 143, or 129.
 
 ## `ask version`
@@ -559,6 +563,8 @@ Exit codes: 0 left, 1 error or lost leader (also when the input ends after a pro
 | `/skill:<name>` | Load a skill of this session (see [Skills](#skills)). One row for each skill, after the commands above, with its description. Enter puts `/skill:<name> ` in the editor and sends nothing, so you can add arguments and send. Typing `/sk` or `/skill:kk` shows only the rows that match. The rows come from the session and change with a new session. A leader that is older than this build gives no skill rows and no error. |
 
 While the command list is open, `Tab` completes the draft like a shell. When the rows share a longer prefix than the draft, `Tab` extends the draft to that prefix, and the list stays open on the rows that are left. Otherwise `Tab` fills the draft with the selected row: a `/skill:<name>` row gets a trailing space for arguments, and a built-in command gets none, so `Enter` then runs it. `↑` and `↓` move the selection, and the selection goes back to the first row after each completion. After `Esc` the list stays closed until the next edit, and `Tab` with the list closed moves focus to the block list. `Shift+Tab` still cycles the thinking level.
+
+When a run stops because the agent repeated tool calls with no new result, the TUI shows the notice `Error (tool-loop): The agent repeated the same tool calls without progress.` with the next step `Send a prompt to go on.`.
 
 The footer row shows the usage of the session between the thinking level and the context bar. It shows the cost (`$0.42`; `$0.00` for a free model). It shows `≥ $0.42` when part of the cost is not known, for example an attempt that reported no usage. When no price is known it shows the tokens, `↑1.2M ↓34k` (input and output), with `≥` when an attempt reported no usage. It shows nothing before the first usage. Under 60 columns the usage part is not shown. On a narrow row the end of the model id is cut first, down to 6 columns, and then the usage part drops. The percent and the bar are the context estimate of the server over the window of the model. The percent can pass 100.
 

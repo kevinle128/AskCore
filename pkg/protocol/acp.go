@@ -287,9 +287,20 @@ type ACPThinkingResult struct {
 	Level ThinkingLevel `json:"level"`
 }
 
-// ACPContinueResult is sent after the continued run settles.
+// ACPContinueResult is sent after the continued run settles. Reason is the
+// cycle reason of the run, and it is empty when the run had no cycle.
 type ACPContinueResult struct {
 	StopReason string `json:"stopReason"`
+	Reason     string `json:"reason,omitempty"`
+}
+
+// ACPStopMetaKey is the _meta key of a session/prompt answer. It holds the
+// cycle reason of the run, which says more than the ACP stop reason.
+const ACPStopMetaKey = "ask.dev/stop"
+
+// ACPStopMeta is the value of the stop key.
+type ACPStopMeta struct {
+	Reason string `json:"reason"`
 }
 
 // ACPResetResult names the fresh epoch of the same session.

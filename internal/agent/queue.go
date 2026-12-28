@@ -26,13 +26,17 @@ var (
 	ErrNoInput = errors.New("agent: no message to queue")
 )
 
-// origin tells where an input came from. Abort drops human input and keeps
-// the notices of background tasks.
+// origin tells where an input came from. Abort drops human input and tool
+// context and keeps the notices of background tasks. Only human input clears
+// the record of repeated tool calls.
 type origin uint8
 
 const (
 	originHuman origin = iota
 	originTask
+	// originTool marks input that the loop made from tool work: the context of
+	// an AfterTool handler and the repeat reminders.
+	originTool
 )
 
 // input is one message with the ID that the Agent gave it. The ID names the
@@ -452,7 +456,7 @@ func (s runInputs) addToolContext(messages []protocol.UserMessage) {
 		return
 	}
 	for _, msg := range messages {
-		s.a.in.context = append(s.a.in.context, input{id: s.a.in.nextID(), msg: protocol.CloneMessage(msg)})
+		s.a.in.context = append(s.a.in.context, input{id: s.a.in.nextID(), msg: protocol.CloneMessage(msg), origin: originTool})
 	}
 }
 
@@ -462,6 +466,6 @@ func (l *loop) addToolContext(messages []protocol.UserMessage) {
 		return
 	}
 	for _, msg := range messages {
-		l.toolContext = append(l.toolContext, input{id: newRunID(), msg: protocol.CloneMessage(msg)})
+		l.toolContext = append(l.toolContext, input{id: newRunID(), msg: protocol.CloneMessage(msg), origin: originTool})
 	}
 }

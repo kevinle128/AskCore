@@ -389,7 +389,7 @@ func (a *Adapter) continueRun(ctx context.Context, raw json.RawMessage) (any, er
 	if err := runError(res); err != nil {
 		return nil, err
 	}
-	return protocol.ACPContinueResult{StopReason: string(stopReason(res.Reason))}, nil
+	return protocol.ACPContinueResult{StopReason: string(stopReason(res.Reason)), Reason: res.Reason}, nil
 }
 
 func (a *Adapter) reset(ctx context.Context, raw json.RawMessage) (any, error) {

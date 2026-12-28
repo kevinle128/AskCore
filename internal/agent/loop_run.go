@@ -85,6 +85,9 @@ type driver struct {
 	header        []protocol.Message
 	// in is the source of queued input. Nil means a loop with no queues.
 	in inputSource
+	// repeats is the record of repeated tool calls of the conversation. Nil
+	// means that the loop makes its own, for this run only.
+	repeats *repeatGuard
 }
 
 // inputSource is the claim side of the queues of an Agent. A claim removes the
@@ -184,6 +187,8 @@ type loop struct {
 	pending []input
 	// in is the queue source, nil when the loop has none.
 	in inputSource
+	// repeats finds repeated tool calls. Only the goroutine of the run uses it.
+	repeats *repeatGuard
 	// allowEmpty lets the first turn of the run start with no input. Only
 	// continueLoop sets it; the first admission clears it.
 	allowEmpty bool
@@ -234,7 +239,11 @@ func newLoop(ctx context.Context, ac pipeline.AgentContext, cfg LoopConfig, d dr
 	if clock == nil {
 		clock = time.Now
 	}
-	return &loop{usedToolIDs: used, clock: clock, ctx: ctx, cfg: cfg, log: d.log, header: d.header, in: d.in, onPreparationFailure: d.onPreparationFailure, onAttemptOpen: d.onAttemptOpen, ac: ac, emit: emit}
+	repeats := d.repeats
+	if repeats == nil {
+		repeats = &repeatGuard{}
+	}
+	return &loop{usedToolIDs: used, clock: clock, ctx: ctx, cfg: cfg, log: d.log, header: d.header, in: d.in, repeats: repeats, onPreparationFailure: d.onPreparationFailure, onAttemptOpen: d.onAttemptOpen, ac: ac, emit: emit}
 }
 
 // commit writes entries to the log in one step. The driver calls it before it

@@ -71,6 +71,10 @@ type Agent struct {
 	active    *run // nil when idle
 	listeners []*listener
 	in        inbox
+	// repeats is the record of repeated tool calls of the conversation. A run
+	// takes the pointer under mu and is then its only user; Reset, which needs
+	// an idle Agent, puts a new one.
+	repeats *repeatGuard
 	// wake is set when input arrived that the active run cannot take. When
 	// that run ends and a queue holds input, a new run starts.
 	wake bool
@@ -192,7 +196,7 @@ func New(cfg Config) (*Agent, error) {
 	if cfg.Stream == nil {
 		return nil, ErrNoStream
 	}
-	a := &Agent{cfg: cfg, newContext: cfg.NewContext, clock: cfg.Clock}
+	a := &Agent{cfg: cfg, newContext: cfg.NewContext, clock: cfg.Clock, repeats: &repeatGuard{}}
 	if a.newContext == nil {
 		a.newContext = func() (sessions.Writer, error) { return &sessions.MemoryLog{}, nil }
 	}
@@ -587,6 +591,7 @@ func (a *Agent) swapContext() (logErr error, oldTasks *tasks.Registry, err error
 	a.posted = nil
 	old := a.source
 	a.source, a.logged = fresh, sel
+	a.repeats = &repeatGuard{}
 	a.resetPublished(a.source)
 	// A new generation turns off the event gate and the notice gate of the old
 	// registry at once. Its tasks still end, but nothing they say reaches the
@@ -754,6 +759,7 @@ func (a *Agent) execute(r *run, start loopFunc) error {
 	// a tool call starts and the notices of that work share a generation.
 	a.mu.Lock()
 	cfg.Tasks, cfg.Notices = a.tasks, noticePort{a: a, gen: a.taskGen}
+	repeats := a.repeats
 	a.mu.Unlock()
 	if cfg.Options.SessionID == "" {
 		cfg.Options.SessionID = a.cfg.SessionID
@@ -778,6 +784,7 @@ func (a *Agent) execute(r *run, start loopFunc) error {
 		}
 		d.in = runInputs{a: a, r: r}
 		d.clock = a.clock
+		d.repeats = repeats
 		d.onPreparationFailure = func() { r.preparationFailure = true }
 		d.onAttemptOpen = func(priceKnown bool) { r.attemptPriceKnown = priceKnown }
 		return start(r.ctx, ac, cfg, d, emit)

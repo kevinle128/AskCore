@@ -1,11 +1,11 @@
 ---
 name: verify-ask
-description: Drive the real `ask` binary of AskCore (Go agent harness) the way a user does and capture proof. Covers headless `ask -p`, project trust and `ask settings show`, the interactive TUI over a PTY, `ask leader` and `ask connect`, and `ask acp` over stdio, all on the offline faux provider. Use before claiming a change to cmd/, internal/ or the CLI behavior works.
+description: Drive the real `ask` binary of AskCore (Go agent harness) the way a user does and capture proof. Covers headless `ask -p`, project trust and `ask settings show`, the interactive TUI over a PTY, `ask leader` and `ask connect`, `ask acp` over stdio, and the stop of a model that repeats tool calls, all offline. Use before claiming a change to cmd/, internal/ or the CLI behavior works.
 ---
 
 # Verify AskCore (`ask`)
 
-Surfaces: a CLI (`ask -p`, `ask settings`, `ask leader`, `ask connect`, `ask acp`) and an interactive TUI on the alternate screen. Everything here uses the `faux` provider, so there is no network and no credential. Never put a real provider key in the environment of a run. The helper strips every `ASK_*` and credential-like variable of the caller and sets its own.
+Surfaces: a CLI (`ask -p`, `ask settings`, `ask leader`, `ask connect`, `ask acp`) and an interactive TUI on the alternate screen. Everything here uses the `faux` provider or a fake model on localhost, so there is no external network and no credential. Never put a real provider key in the environment of a run. The helper strips every `ASK_*` and credential-like variable of the caller and sets its own.
 
 Faux script: `echo <text>` calls the echo tool and the model says `<text>` back, `fail <text>` ends in an assistant error (exit 1 in `-p`), any other text is said back.
 
@@ -85,6 +85,7 @@ Runs `ask leader stop` for this run's home only, checks `ask leader status` repo
 | `python3 $S new-run [--gated]` | Isolated home, work folder, evidence dir. Prints JSON. |
 | `python3 $S doctor RUN` | Read-only health check. |
 | `python3 $S acp RUN [--text T]` | ACP stdio journey with transcript. Exit 1 unless `stopReason` is `end_turn`, the process exits 0 and the text appears in the updates. |
+| `python3 $S loop RUN` | A model that repeats tool calls, through print, JSON, ACP, `connect` and the TUI. Exit 1 on a wrong reminder, stop or reason. Uses `helpers/loop_model.py`. |
 | `python3 $S cleanup RUN` | Stop this run's leader, delete scratch, keep evidence. |
 | `python3 e2e/tui/run.py --case C --backend B --artifacts DIR` | Existing TUI runner. |
 | `python3 e2e/tui/test-assertions.py` | Controls for the TUI runner's own assertions. |

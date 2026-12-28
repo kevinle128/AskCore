@@ -5,7 +5,7 @@ One local leader serves all clients of an `ASK_HOME` on `<ASK_HOME>/leader.sock`
 ## Sub-features
 
 - `leader-absent` `status` reports no leader and exits 1, while `list` and `stop` exit 0.
-- `connect-turn` a prompt over stdin runs on the leader and ends with `result ... stop=end_turn`.
+- `connect-turn` a prompt over stdin runs on the leader and ends with `result ... stop=end_turn reason=completed`.
 - `connect-start` `connect` starts the leader when none runs.
 - `leader-status` `status` and `status --json` show pid, build, clients, sessions.
 - `connect-sessions` `/new` and `/sessions` list live sessions; leaving only detaches.
@@ -23,7 +23,7 @@ One local leader serves all clients of an `ASK_HOME` on `<ASK_HOME>/leader.sock`
 Preconditions: a fresh `new-run`, `doctor` printed `OK` (it fails if a leader already runs), env exported, `$ASK` is named `ask`. Export `ASK_FAUX=1` for the `connect` calls: the leader that `connect` spawns inherits it, which lists the faux provider.
 
 - **Absent.** `$ASK leader status` prints `no leader is running`, exit `1`. `$ASK leader list` and `$ASK leader stop` exit `0`.
-- **Turn and start.** `printf 'echo conn-ok\n' | ASK_FAUX=1 $ASK connect`. Lines in order: `connected instance=... build=... protocol=1`, `session id=sess_... role=driver cwd=...`, `update ... kind=tool_call`, `update ... kind=agent_message_chunk text="conn-ok"`, `result session=... stop=end_turn`, `bye`. Exit `0`.
+- **Turn and start.** `printf 'echo conn-ok\n' | ASK_FAUX=1 $ASK connect`. Lines in order: `connected instance=... build=... protocol=1`, `session id=sess_... role=driver cwd=...`, `update ... kind=tool_call`, `update ... kind=agent_message_chunk text="conn-ok"`, `result session=... stop=end_turn reason=completed`, `bye`. Exit `0`.
 - **Leader survives the client.** `$ASK leader status` now shows `leader:            running`, `spawned by client: yes`, `sessions:          1`. `ls $ASK_HOME` has `leader.sock`, `leader.lock`, `leader.log`.
 - **Sessions.** `printf '/new\n/sessions\n' | ASK_FAUX=1 $ASK connect` shows `sessions count=` rising and a `live id=` row per session (earlier sessions stay live after their client left).
 - **JSON.** `$ASK leader status --json` has `instanceId`, `build`, `protocolVersion`, `pid`, `clients`, `sessions`, `activeRuns`, `spawnedByClient`.
